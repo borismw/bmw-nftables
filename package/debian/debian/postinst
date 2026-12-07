@@ -1,17 +1,16 @@
 #!/bin/sh
 set -e
 
-include_line='include "/etc/nftables/*.rules"'
-
 case "$1" in
 configure)
-    if ! grep -qxF "$include_line" /etc/nftables.conf 2>/dev/null; then
+    if [ -z "$2" ] && ! grep -qF '/etc/bmw-nftables/main.rules' /etc/nftables.conf 2>/dev/null; then
         cat <<EOF
-==> bmw-nftables: /etc/nftables.conf does not include the ruleset yet.
-    Add the following line to /etc/nftables.conf:
-        $include_line
-    Then check and apply it:
-        nft -c -f /etc/nftables.conf && systemctl reload nftables
+==> bmw-nftables: nothing has been activated.
+    1. Adjust /etc/bmw-nftables/variables.rules to this host.
+    2. Include the ruleset from /etc/nftables.conf, see
+       /usr/share/doc/bmw-nftables/nftables.conf.example
+    3. Enable modules:    nftmod list; nftmod enable ssh ...
+    4. Apply the ruleset: nftmod apply
 EOF
     fi
     ;;

@@ -1,0 +1,228 @@
+#!/bin/bash
+# nftmod - enable, disable and apply bmw-nftables modules.
+set -euo pipefail
+
+SYSCONFDIR="${NFTMOD_SYSCONFDIR:-/etc/bmw-nftables}"
+DATADIR="${NFTMOD_DATADIR:-/usr/share/bmw-nftables}"
+NFT_CONF="${NFTMOD_NFT_CONF:-/etc/nftables.conf}"
+
+ENABLED_DIR="$SYSCONFDIR/enabled"
+LOCAL_DIR="$SYSCONFDIR/modules-available"
+SHIPPED_DIR="$DATADIR/modules"
+MAIN_RULES="$SYSCONFDIR/main.rules"
+
+prog="${0##*/}"
+
+usage() {
+    cat <<EOF
+Usage: $prog <command> [arguments]
+
+Commands:
+  list                    List available modules and whether they are enabled
+  enable MODULE...        Enable modules (checks the ruleset, reverts on error)
+  disable MODULE...       Disable modules (checks the ruleset, reverts on error)
+  check                   Report broken links and check the ruleset
+  apply [-t SECONDS] [-y] Load $NFT_CONF, roll back unless confirmed in time
+
+MODULE is the file name with or without the numeric prefix and the .rules
+suffix, e.g. "ssh", "100-ssh" or "100-ssh.rules". Modules in
+$LOCAL_DIR take precedence over those in $SHIPPED_DIR.
+
+Enabling or disabling a module never changes the running firewall; use apply.
+EOF
+}
+
+die() {
+    echo "$prog: $*" >&2
+    exit 1
+}
+
+# Prints the file name of a module found in the given directory.
+find_module() {
+    local dir="$1" name="${2%.rules}" matches=()
+    [[ -d "$dir" ]] || return 1
+    shopt -s nullglob
+    matches=("$dir/$name.rules" "$dir"/[0-9]*-"$name".rules)
+    shopt -u nullglob
+    local -A unique=()
+    local m
+    for m in "${matches[@]}"; do
+        [[ -e "$m" || -L "$m" ]] && unique["${m##*/}"]=1
+    done
+    case "${#unique[@]}" in
+    0) return 1 ;;
+    1) echo "${!unique[@]}" ;;
+    *) die "module name '$2' is ambiguous in $dir: ${!unique[*]}" ;;
+    esac
+}
+
+# Prints the absolute path of an available module, local modules first.
+resolve_available() {
+    local file
+    if file="$(find_module "$LOCAL_DIR" "$1")"; then
+        echo "$LOCAL_DIR/$file"
+    elif file="$(find_module "$SHIPPED_DIR" "$1")"; then
+        echo "$SHIPPED_DIR/$file"
+    else
+        die "no such module: $1"
+    fi
+}
+
+check_ruleset() {
+    nft -c -f "$MAIN_RULES"
+}
+
+broken_links() {
+    local link status=0
+    shopt -s nullglob
+    for link in "$ENABLED_DIR"/*.rules; do
+        if [[ -L "$link" && ! -e "$link" ]]; then
+            echo "broken link: $link -> $(readlink "$link")" >&2
+            status=1
+        fi
+    done
+    shopt -u nullglob
+    return "$status"
+}
+
+cmd_list() {
+    local -A modules=()
+    local dir file
+    shopt -s nullglob
+    for dir in "$SHIPPED_DIR" "$LOCAL_DIR"; do
+        for file in "$dir"/*.rules; do
+            modules["${file##*/}"]="$file"
+        done
+    done
+    shopt -u nullglob
+    for file in $(printf '%s\n' "${!modules[@]}" | sort); do
+        local state=" " target="${modules[$file]}"
+        if [[ -L "$ENABLED_DIR/$file" ]]; then
+            if [[ "$(readlink "$ENABLED_DIR/$file")" == "$target" ]]; then
+                state="*"
+            else
+                state="?"
+            fi
+        fi
+        printf '%s %-32s %s\n' "$state" "${file%.rules}" "$target"
+    done
+    echo
+    echo "* enabled, ? enabled but pointing to a different file"
+}
+
+# Links the modules, checks the ruleset and removes the links again on failure.
+cmd_enable() {
+    (($# > 0)) || die "enable: no module given"
+    local name path file created=()
+    for name in "$@"; do
+        path="$(resolve_available "$name")"
+        file="${path##*/}"
+        if [[ -L "$ENABLED_DIR/$file" && "$(readlink "$ENABLED_DIR/$file")" == "$path" ]]; then
+            echo "Module ${file%.rules} already enabled"
+            continue
+        fi
+        ln -sfn "$path" "$ENABLED_DIR/$file"
+        created+=("$ENABLED_DIR/$file")
+        echo "Enabling module ${file%.rules} ($path)"
+    done
+    if ((${#created[@]} > 0)) && ! check_ruleset; then
+        rm -f "${created[@]}"
+        die "ruleset check failed, changes reverted"
+    fi
+    ((${#created[@]} == 0)) || echo "Run '$prog apply' to activate the changes."
+}
+
+cmd_disable() {
+    (($# > 0)) || die "disable: no module given"
+    local name file removed=() targets=()
+    for name in "$@"; do
+        file="$(find_module "$ENABLED_DIR" "$name")" || die "module not enabled: $name"
+        targets+=("$(readlink "$ENABLED_DIR/$file")")
+        removed+=("$ENABLED_DIR/$file")
+        rm -f "$ENABLED_DIR/$file"
+        echo "Disabling module ${file%.rules}"
+    done
+    if ! check_ruleset; then
+        local i
+        for i in "${!removed[@]}"; do
+            ln -sfn "${targets[$i]}" "${removed[$i]}"
+        done
+        die "ruleset check failed, changes reverted"
+    fi
+    echo "Run '$prog apply' to activate the changes."
+}
+
+cmd_check() {
+    local status=0
+    broken_links || status=1
+    check_ruleset || status=1
+    ((status == 0)) && echo "Ruleset OK"
+    return "$status"
+}
+
+cmd_apply() {
+    local timeout=30 confirm=1 opt
+    OPTIND=1
+    while getopts "t:y" opt; do
+        case "$opt" in
+        t) timeout="$OPTARG" ;;
+        y) confirm=0 ;;
+        *) die "apply: invalid option" ;;
+        esac
+    done
+    [[ "$timeout" =~ ^[0-9]+$ ]] || die "apply: timeout must be a number"
+
+    broken_links || die "fix broken links first"
+    nft -c -f "$NFT_CONF" || die "check of $NFT_CONF failed, nothing applied"
+
+    if ((confirm == 0)); then
+        nft -f "$NFT_CONF"
+        echo "Applied $NFT_CONF"
+        return
+    fi
+
+    [[ -t 0 ]] || die "apply: no terminal to confirm on, use -y to apply without rollback"
+
+    local backup
+    backup="$(mktemp)"
+    trap 'rm -f "$backup"' EXIT
+    nft list ruleset >"$backup"
+    nft -f "$NFT_CONF"
+
+    local answer=""
+    echo "Applied $NFT_CONF. Keep the new ruleset? [y/N] (rollback in ${timeout}s)"
+    read -r -t "$timeout" answer || true
+    if [[ "$answer" =~ ^[Yy]$ ]]; then
+        echo "Keeping the new ruleset"
+    else
+        echo "Rolling back to the previous ruleset"
+        {
+            echo "flush ruleset"
+            cat "$backup"
+        } | nft -f -
+        return 1
+    fi
+}
+
+main() {
+    (($# > 0)) || {
+        usage >&2
+        exit 1
+    }
+    local cmd="$1"
+    shift
+    case "$cmd" in
+    list) cmd_list ;;
+    enable) cmd_enable "$@" ;;
+    disable) cmd_disable "$@" ;;
+    check) cmd_check ;;
+    apply) cmd_apply "$@" ;;
+    -h | --help | help) usage ;;
+    *)
+        usage >&2
+        exit 1
+        ;;
+    esac
+}
+
+main "$@"

@@ -3,7 +3,7 @@
 define dhcp_server_interfaces = { $if_wifi }
 define dhcp_client_interfaces = { $if_wifi }
 
-table inet firewall {
+table inet bmw_firewall {
   set dhcp_server {
     type inet_service;
     elements = { 67 }

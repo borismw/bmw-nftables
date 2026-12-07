@@ -1,21 +1,23 @@
-_include_line='include "/etc/nftables/*.rules"'
-
-_check_config() {
-    if ! grep -qxF "$_include_line" /etc/nftables.conf 2>/dev/null; then
-        cat <<EOF
-==> bmw-nftables: /etc/nftables.conf does not include the ruleset yet.
-    Add the following line to /etc/nftables.conf:
-        $_include_line
-    Then check and apply it:
-        nft -c -f /etc/nftables.conf && systemctl reload nftables
+_hint() {
+    cat <<EOF
+==> bmw-nftables: nothing has been activated.
+    1. Adjust /etc/bmw-nftables/variables.rules to this host.
+    2. Include the ruleset from /etc/nftables.conf, see
+       /usr/share/doc/bmw-nftables/nftables.conf.example
+    3. Enable modules:    nftmod list; nftmod enable ssh ...
+    4. Apply the ruleset: nftmod apply
 EOF
-    fi
 }
 
 post_install() {
-    _check_config
+    _hint
 }
 
-post_upgrade() {
-    _check_config
+post_remove() {
+    if [ -n "$(find /etc/bmw-nftables/enabled -mindepth 1 -maxdepth 1 2>/dev/null)" ]; then
+        cat <<EOF
+==> bmw-nftables: /etc/bmw-nftables/enabled still contains links to removed modules.
+    Remove the include from /etc/nftables.conf before nftables is reloaded.
+EOF
+    fi
 }
