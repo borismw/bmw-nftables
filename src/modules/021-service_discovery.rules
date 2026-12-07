@@ -1,4 +1,3 @@
-#! /usr/bin/nft -f
 # vim:set ts=2 sw=2 et:
 
 define mdns_daddr = 224.0.0.251
@@ -14,7 +13,7 @@ define ssdp_dport = 1900
 define netbios_dport_udp = { 137, 138 }
 define netbios_dport_tcp = 139
 
-table inet firewall {
+table inet bmw_firewall {
   chain input_filter {
     # Note: Block mDNS if host is rather used as a server than a desktop computer
     ip saddr @ADDR_TRUSTED ip daddr $mdns_daddr udp dport $mdns_dport counter accept \

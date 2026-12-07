@@ -1,7 +1,6 @@
-#! /usr/bin/nft -f
 # vim:set ts=2 sw=2 et:
 
-table inet firewall {
+table inet bmw_firewall {
   chain input_hook {
     tcp dport 22 counter jump ssh_filter
   }

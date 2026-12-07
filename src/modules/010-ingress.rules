@@ -1,7 +1,6 @@
-#! /usr/bin/nft -f
 # vim:set ts=2 sw=2 et:
 
-table netdev filter {
+table netdev bmw_filter {
   chain ingress_filter {
     # Drop all fragments
     ip frag-off & 0x1fff != 0 counter name netdev_drop drop

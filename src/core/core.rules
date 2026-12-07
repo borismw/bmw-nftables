@@ -1,21 +1,15 @@
-#! /usr/bin/nft -f
 # vim:set ts=2 sw=2 et:
 
-# IPv4/IPv6 Simple & Safe firewall ruleset.
-# More examples in /usr/share/nftables/ and /usr/share/doc/nftables/examples/.
-add table inet firewall
-add table ip nat
-add table netdev filter
-flush table inet firewall
-flush table ip nat
-flush table netdev filter
+# Base tables, sets and hook chains of bmw-nftables. Always loaded before the
+# enabled modules. Host specific values live in /etc/bmw-nftables/variables.rules.
+add table inet bmw_firewall
+add table ip bmw_nat
+add table netdev bmw_filter
+flush table inet bmw_firewall
+flush table ip bmw_nat
+flush table netdev bmw_filter
 
-define if_wifi  = "wlp193s0"
-define if_eth = "eth0"
-define if_ingress = { $if_wifi, $if_eth }
-define if_extern = { $if_wifi, $if_eth }
-
-table inet firewall {
+table inet bmw_firewall {
   # Static interface groups
   set IF_EXTERN {
     type ifname
@@ -88,7 +82,7 @@ table inet firewall {
   chain output_hook {}
 }
 
-table ip nat {
+table ip bmw_nat {
   # Sets are table-local so this needs to be repeated here.
   set IF_EXTERN {
     type ifname
@@ -112,10 +106,10 @@ table ip nat {
 }
 
 
-# Devices attached to the netdev ingress hook (see 00-ingress.rules).
+# Devices attached to the netdev ingress hook (see modules/010-ingress.rules).
 # Kept as a list so more interfaces can be added without touching the chain.
 
-table netdev filter {
+table netdev bmw_filter {
   set IF_INGRESS {
     type ifname
     flags constant

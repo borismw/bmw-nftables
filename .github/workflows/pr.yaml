@@ -20,8 +20,16 @@ jobs:
         with:
           # Makefile invokes git describe to find out the version. This does not work without history.
           fetch-depth: '0'
-      - name: Prepare for Bash Unit-Testing
-        run: sudo apt update && sudo apt install shfmt
+      - name: Install shfmt
+        env:
+          SHFMT_VERSION: v3.14.1
+          SHFMT_SHA256: 76e77641faa025814b77f153b29796b8e6fa2fca03e0c76a691608b86c7ea7bf
+        run: |
+          sudo curl -fsSLo /usr/local/bin/shfmt \
+            "https://github.com/mvdan/sh/releases/download/${SHFMT_VERSION}/shfmt_${SHFMT_VERSION}_linux_amd64"
+          echo "${SHFMT_SHA256}  /usr/local/bin/shfmt" | sha256sum -c -
+          sudo chmod +x /usr/local/bin/shfmt
+          shfmt --version
 
       - name: Lint
         id: lint
@@ -30,7 +38,7 @@ jobs:
       - name: Build source archive from PR
         run: |
           make release
-          # Move the source files next to the PKGBUILD, so the following step uses the current repo state for validation 
+          # Move the source files next to the PKGBUILD, so the following step uses the current repo state for validation
           mv build/bmw-nftables-v*-sources.tar.gz package/archlinux
       - name: Validate package
         uses: heyhusen/archlinux-package-action@c1d59873c60e6941831f2b10d7e24de07878a851
@@ -40,3 +48,21 @@ jobs:
           flags: '--skipinteg'
           namcap: true
           srcinfo: false
+
+  debian:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    if: github.actor != 'dependabot[bot]'
+    container: debian:stable
+    steps:
+      - name: Install build tools
+        run: apt-get update && apt-get install -y --no-install-recommends build-essential debhelper devscripts lintian git make
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: '0'
+      - name: Build .deb
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          make deb
+      - name: Lintian
+        run: lintian --fail-on error,warning build/deb/*.deb

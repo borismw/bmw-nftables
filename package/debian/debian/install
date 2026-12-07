@@ -1,0 +1,6 @@
+modules/*.rules usr/share/bmw-nftables/modules/
+core/core.rules usr/share/bmw-nftables/
+conf/main.rules etc/bmw-nftables/
+conf/variables.rules etc/bmw-nftables/
+bin/nftmod usr/sbin/
+doc/nftables.conf.example usr/share/doc/bmw-nftables/

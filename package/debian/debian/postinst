@@ -1,0 +1,21 @@
+#!/bin/sh
+set -e
+
+case "$1" in
+configure)
+    if [ -z "$2" ] && ! grep -qF '/etc/bmw-nftables/main.rules' /etc/nftables.conf 2>/dev/null; then
+        cat <<EOF
+==> bmw-nftables: nothing has been activated.
+    1. Adjust /etc/bmw-nftables/variables.rules to this host.
+    2. Include the ruleset from /etc/nftables.conf, see
+       /usr/share/doc/bmw-nftables/nftables.conf.example
+    3. Enable modules:    nftmod list; nftmod enable ssh ...
+    4. Apply the ruleset: nftmod apply
+EOF
+    fi
+    ;;
+esac
+
+#DEBHELPER#
+
+exit 0

@@ -1,0 +1,11 @@
+# vim:set ts=2 sw=2 et:
+
+# Example /etc/nftables.conf using bmw-nftables.
+#
+# Note: "flush ruleset" removes ALL rules, including those installed by other
+# tools (Docker, Podman, libvirt, VPN clients, ...). Only keep it if
+# bmw-nftables is the only thing managing nftables on this host. Without it,
+# bmw-nftables still flushes its own tables (bmw_firewall, bmw_nat, bmw_filter).
+flush ruleset
+
+include "/etc/bmw-nftables/main.rules"

@@ -1,0 +1,103 @@
+.TH NFTMOD 8 "December 2026" "bmw-nftables" "System Administration"
+.SH NAME
+nftmod \- enable, disable and apply bmw-nftables modules
+.SH SYNOPSIS
+.B nftmod list
+.br
+.B nftmod enable
+.IR MODULE ...
+.br
+.B nftmod disable
+.IR MODULE ...
+.br
+.B nftmod check
+.br
+.B nftmod apply
+.RB [ \-t
+.IR SECONDS ]
+.RB [ \-y ]
+.SH DESCRIPTION
+.B nftmod
+manages the modules of bmw-nftables, similar to
+.BR a2enmod (8).
+Enabling a module creates a symbolic link in
+.I /etc/bmw-nftables/enabled/
+pointing to the module file. Disabling removes the link.
+.PP
+Modules are looked up in
+.I /etc/bmw-nftables/modules-available/
+(local modules) first and then in
+.I /usr/share/bmw-nftables/modules/
+(modules shipped with the package).
+.I MODULE
+is the file name with or without the numeric prefix and the
+.I .rules
+suffix, e.g.
+.BR ssh ,
+.B 100-ssh
+or
+.BR 100-ssh.rules .
+.PP
+Enabling or disabling a module never changes the running firewall. Use
+.B apply
+to load the new ruleset.
+.SH COMMANDS
+.TP
+.B list
+List all available modules and mark the enabled ones.
+.TP
+.BI enable " MODULE..."
+Enable the modules and check the ruleset. The changes are reverted if the check fails.
+.TP
+.BI disable " MODULE..."
+Disable the modules and check the ruleset. The changes are reverted if the check fails.
+.TP
+.B check
+Report broken links in
+.I /etc/bmw-nftables/enabled/
+and check
+.I /etc/bmw-nftables/main.rules
+with
+.BR "nft \-c" .
+.TP
+.B apply
+Check and load
+.IR /etc/nftables.conf .
+The previous ruleset is restored unless the new one is confirmed within the timeout.
+.RS
+.TP
+.BI \-t " SECONDS"
+Timeout for the confirmation, default 30.
+.TP
+.B \-y
+Apply without asking and without rollback.
+.RE
+.SH FILES
+.TP
+.I /etc/bmw-nftables/main.rules
+Entry point, to be included from
+.IR /etc/nftables.conf .
+.TP
+.I /etc/bmw-nftables/variables.rules
+Host specific values such as interface names.
+.TP
+.I /etc/bmw-nftables/enabled/
+Links to the enabled modules.
+.TP
+.I /etc/bmw-nftables/modules-available/
+Local modules. A local module with the same file name as a shipped one replaces it.
+.TP
+.I /usr/share/bmw-nftables/core.rules
+Base tables, sets and chains, always loaded.
+.TP
+.I /usr/share/bmw-nftables/modules/
+Modules shipped with the package.
+.SH ENVIRONMENT
+.TP
+.B NFTMOD_NFT_CONF
+Configuration loaded by
+.BR apply ,
+default
+.IR /etc/nftables.conf .
+.SH SEE ALSO
+.BR nft (8)

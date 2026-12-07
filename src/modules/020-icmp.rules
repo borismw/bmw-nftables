@@ -1,4 +1,3 @@
-#! /usr/bin/nft -f
 # vim:set ts=2 sw=2 et:
 
 define essential_icmp_types = { destination-unreachable, time-exceeded }
@@ -20,7 +19,7 @@ define allowed_icmpv6_types = {
     echo-reply
 }
 
-table inet firewall {
+table inet bmw_firewall {
   chain input_hook {
     ip protocol icmp jump icmp_filter
     meta l4proto icmpv6 jump icmpv6_filter
