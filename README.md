@@ -13,23 +13,45 @@ Download the `.deb` from the [releases page](https://github.com/borismw/bmw-nfta
 sudo apt install ./bmw-nftables_X.Y.Z-1_all.deb
 ```
 
-### Activate
-Add this line to `/etc/nftables.conf`:
+## Layout
 
-```
-include "/etc/nftables/*.rules"
-```
+| Path | Purpose |
+|---|---|
+| `/usr/share/bmw-nftables/core.rules` | Base tables (`bmw_firewall`, `bmw_nat`, `bmw_filter`), sets and hook chains, always loaded |
+| `/usr/share/bmw-nftables/modules/` | Modules shipped with the package |
+| `/etc/bmw-nftables/main.rules` | Entry point, included from `/etc/nftables.conf` |
+| `/etc/bmw-nftables/variables.rules` | Host specific values such as interface names |
+| `/etc/bmw-nftables/modules-available/` | Your own modules; a file with the same name as a shipped module replaces it |
+| `/etc/bmw-nftables/enabled/` | Links to the enabled modules, managed by `nftmod` |
+| `/usr/sbin/nftmod` (Arch: `/usr/bin/nftmod`) | Module management, see `man nftmod` |
 
-Then check and apply:
+## Activate
+Installing the package does not change the running firewall.
+
+1. Adjust `/etc/bmw-nftables/variables.rules` to the host.
+2. Add `include "/etc/bmw-nftables/main.rules"` to `/etc/nftables.conf`, see
+   `/usr/share/doc/bmw-nftables/nftables.conf.example`. The default `/etc/nftables.conf`
+   of Arch and Debian starts with `flush ruleset`, which also removes rules of other tools
+   (Docker, Podman, libvirt, VPN clients, ...).
+3. Enable modules and apply:
 
 ```sh
-sudo nft -c -f /etc/nftables.conf && sudo systemctl reload nftables
+sudo nftmod list
+sudo nftmod enable icmp ssh dhcp
+sudo nftmod apply      # rolls back after 30s unless confirmed
+sudo systemctl enable --now nftables
 ```
 
+`nftmod enable`/`disable` check the ruleset with `nft -c` and revert on errors, but never
+touch the running firewall. Only `nftmod apply` does.
+
 ## Development
-- `make lint`: lint packaging scripts
+- `make lint`: lint packaging scripts and `nftmod`
 - `make release`: build the reproducible source tarball in `build/`
 - `make deb`: build the `.deb` in `build/deb/` (needs `debhelper`, `devscripts`)
+
+The file layout of the packages is defined in `package/archlinux/PKGBUILD` (`package()`) and
+`package/debian/debian/{install,dirs,manpages}`.
 
 ## Release
 1. Tag `main`: `git tag vX.Y.Z && git push origin vX.Y.Z`.

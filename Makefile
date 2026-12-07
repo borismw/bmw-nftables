@@ -32,7 +32,12 @@ lint-sh:
 	shfmt -i 4 -d "$(mkfile_path)/package/archlinux/bmw-nftables.install"
 	shfmt -i 4 -d "$(mkfile_path)/package/archlinux/PKGBUILD"
 	shfmt -i 4 -d "$(mkfile_path)/package/debian/debian/postinst"
+	shfmt -i 4 -d "$(mkfile_path)/package/debian/debian/postrm"
+	shfmt -i 4 -d "$(mkfile_path)/src/bin/nftmod"
 	shellcheck --shell=sh "$(mkfile_path)/package/debian/debian/postinst"
+	shellcheck --shell=sh "$(mkfile_path)/package/debian/debian/postrm"
+	shellcheck --shell=bash "$(mkfile_path)/src/bin/nftmod"
+	shellcheck --shell=bash "$(mkfile_path)/package/archlinux/bmw-nftables.install"
 	shellcheck --shell=bash --exclude=SC2034,SC2154,SC2164 "$(mkfile_path)/package/archlinux/PKGBUILD"
 
 lint: lint-sh
@@ -51,7 +56,7 @@ $(BUILD_DIR)/$(pkgname)-v$(pkgver)-sources.tar.gz: $(SRC_FILES) | $(BUILD_DIR)
 	  --owner=0 --group=0 --numeric-owner \
 	  --pax-option=exthdr.name=%d/PaxHeaders/%f,delete=atime,delete=ctime \
 	  --use-compress-program 'gzip -9n' \
-	  -cf "$@" "etc/"
+	  -cf "$@" $(notdir $(wildcard $(SRC_DIR)/*))
 	TZ=UTC touch -a -m -t 198002010000.00 "$@"
 
 # Builds the .deb from the release tarball. If debian/changelog lags behind the
@@ -62,7 +67,7 @@ deb: $(BUILD_DIR)/$(pkgname)-v$(pkgver)-sources.tar.gz
 	mkdir -p $(DEB_SRC)
 	tar -xzf "$<" -C $(DEB_SRC)
 	cp -r $(mkfile_path)/package/debian/debian $(DEB_SRC)/
-	chmod +x $(DEB_SRC)/debian/rules $(DEB_SRC)/debian/postinst
+	chmod +x $(DEB_SRC)/debian/rules $(DEB_SRC)/debian/postinst $(DEB_SRC)/debian/postrm
 	cd $(DEB_SRC) && if [ "$$(dpkg-parsechangelog -SVersion)" != "$(pkgver)-1" ]; then \
 	  DEBEMAIL="52957119+borismw@users.noreply.github.com" DEBFULLNAME="borismw" \
 	  dch -b -v "$(pkgver)-1" --distribution unstable --force-distribution "Release $(pkgver)."; fi

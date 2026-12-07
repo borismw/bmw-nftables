@@ -2,7 +2,7 @@
 
 define if_incus = "incusbr0"
 
-table inet firewall {
+table inet bmw_firewall {
   set IF_INCUS {
     type ifname
     flags constant
@@ -22,7 +22,7 @@ table inet firewall {
   }
 }
 
-table ip nat {
+table ip bmw_nat {
   set ADDR_INCUS {
     type ipv4_addr
     flags interval

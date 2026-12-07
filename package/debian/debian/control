@@ -11,5 +11,6 @@ Package: bmw-nftables
 Architecture: all
 Depends: nftables, ${misc:Depends}
 Description: Modular firewall ruleset on top of nftables
- A set of modular nftables rule files installed to /etc/nftables/.
- Include them from /etc/nftables.conf to activate the ruleset.
+ A set of nftables rule modules installed to /usr/share/bmw-nftables/modules/.
+ Modules are enabled and disabled with nftmod, similar to a2enmod, and the
+ resulting ruleset is included from /etc/nftables.conf.

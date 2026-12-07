@@ -1,0 +1,7 @@
+# vim:set ts=2 sw=2 et:
+
+# Entry point of bmw-nftables. Include this file from /etc/nftables.conf.
+# Enable and disable modules with nftmod(8).
+include "/etc/bmw-nftables/variables.rules"
+include "/usr/share/bmw-nftables/core.rules"
+include "/etc/bmw-nftables/enabled/*.rules"

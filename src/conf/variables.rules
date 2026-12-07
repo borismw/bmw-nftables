@@ -1,0 +1,8 @@
+# vim:set ts=2 sw=2 et:
+
+# Host specific values used by the core rules and the modules.
+# Adjust the interface names to the ones of this machine.
+define if_wifi = "wlan0"
+define if_eth = "eth0"
+define if_ingress = { $if_wifi, $if_eth }
+define if_extern = { $if_wifi, $if_eth }

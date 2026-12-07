@@ -1,6 +1,6 @@
 define port_ausweisapp = 24727
 
-table inet firewall {
+table inet bmw_firewall {
   chain input_hook {
     meta nfproto ipv4 th dport $port_ausweisapp jump ausweisapp_filter
     meta nfproto ipv6 th dport $port_ausweisapp jump ausweisappv6_filter
