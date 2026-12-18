@@ -65,4 +65,4 @@ jobs:
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           make deb
       - name: Lintian
-        run: lintian --fail-on error,warning build/deb/*.deb
+        run: lintian --suppress-tags initial-upload-closes-no-bugs --fail-on error,warning build/deb/*.deb
