@@ -1,6 +1,6 @@
 # Maintainer: borismw <52957119+borismw@users.noreply.github.com>
 pkgname=bmw-nftables
-pkgver=0.2.1
+pkgver=0.2.2
 pkgrel=1
 pkgdesc='Modular firewall ruleset on top of nftables'
 arch=('any')
@@ -15,7 +15,7 @@ options=('!debug')
 install='bmw-nftables.install'
 source=("https://github.com/borismw/bmw-nftables/releases/download/v${pkgver}/${pkgname}-v${pkgver}-sources.tar.gz" "https://github.com/borismw/bmw-nftables/releases/download/v${pkgver}/${pkgname}-v${pkgver}-sources.tar.gz.sig")
 validpgpkeys=("FAFBEC9638D5B553EE404868A6856139D938A2B5")
-sha256sums=("SKIP" "SKIP")
+sha256sums=("e18dab9ca1d4394a4c788ad83e72112dca8e0ce16c5fd2d682588e42829e28a9" "SKIP")
 
 package() {
     cd "$srcdir"
